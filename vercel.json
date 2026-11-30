@@ -1,4 +1,5 @@
 {
+  "outputDirectory": ".",
   "rewrites": [
     { "source": "/garland.webp", "destination": "/public/garland.webp" },
     { "source": "/seller.webp", "destination": "/public/seller.webp" },
