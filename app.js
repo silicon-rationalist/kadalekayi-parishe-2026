@@ -64,10 +64,62 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]')) { closeAll(); return; }
-    if (e.target.classList && e.target.classList.contains('overlay')) closeAll();
+    if (e.target.closest('[data-close]')) { closeAll(); }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+
+  /* ---------- Tactile button press feedback ---------- */
+  const PRESS_SELECTOR = '.pill, .btn, .modal-close, .menu-link';
+  const pressState = new WeakMap();
+
+  function triggerPress(el, fromClick) {
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+    const prev = pressState.get(el);
+    if (fromClick && prev && Date.now() - prev.start < 320) return;
+    if (prev) clearTimeout(prev.timer);
+    el.classList.add('is-pressed', 'is-clicked');
+    const start = Date.now();
+    const timer = setTimeout(() => {
+      el.classList.remove('is-pressed', 'is-clicked');
+      pressState.delete(el);
+    }, 150);
+    pressState.set(el, { timer, start });
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest(PRESS_SELECTOR);
+    if (el) triggerPress(el, false);
+  });
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest(PRESS_SELECTOR);
+    if (el) triggerPress(el, true);
+  });
+
+  /* ---------- Zero-jank scroll-triggered floating dock ---------- */
+  const dock = $('.floating-dock');
+  const sentinel = $('#scroll-sentinel');
+
+  function setDockVisible(show) {
+    if (!dock) return;
+    dock.classList.toggle('is-visible', show);
+    dock.setAttribute('aria-hidden', show ? 'false' : 'true');
+    if ('inert' in dock) dock.inert = !show;
+  }
+
+  function initDockObserver() {
+    if (!dock || !sentinel) return;
+    setDockVisible(false);
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setDockVisible(!entry.isIntersecting);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(sentinel);
+  }
 
   /* ---------- Navigation ---------- */
   function scrollToId(id) {
@@ -714,6 +766,7 @@
   }
 
   /* ---------- Init ---------- */
+  initDockObserver();
   applyPhase();
   loadPhase();
   checkVerifyParam();

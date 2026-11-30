@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Plastic-Free Kadalekayi Parishe 2026 | RNS Institute of Technology, Bengaluru</title>
   <meta name="description" content="RNSIT students are upcycling old newspapers into carry bags for street vendors at Basavanagudi Kadalekayi Parishe. Wednesday, 2 December 2026, Mechanical Block Quadrangle." />
-  <meta name="theme-color" content="#FAF5E8" />
+  <meta name="theme-color" content="#F8F4EC" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,27 +31,31 @@
 <body>
 
 <div class="page" id="top">
+  <div id="scroll-sentinel" aria-hidden="true"></div>
 
   <!-- ========== FIRST SCREEN ========== -->
   <div class="screen" id="home">
 
-    <!-- Top Garland Banner -->
-    <div class="garland-slot">
-      <img
-        class="garland-img"
-        src="/garland.webp"
-        data-local="/public/garland.webp"
-        data-rel="./public/garland.webp"
-        onerror="imgFallback(this)"
-        alt="Festive thoranam garland of mango leaves and marigolds"
-      />
-    </div>
-
-    <!-- Header Bar -->
+    <!-- Header Bar with Inline Garland -->
     <header class="topbar">
       <div class="stamp" aria-label="Parishe 2026 stamp">
         <span class="kn">ಪರಿಷೆ</span>
         <span class="yr">'26</span>
+      </div>
+
+      <div class="garland-slot">
+        <img
+          class="garland-img"
+          src="/garland.webp"
+          data-local="/public/garland.webp"
+          data-rel="./public/garland.webp"
+          onerror="imgFallback(this)"
+          loading="eager"
+          decoding="async"
+          width="1400"
+          height="271"
+          alt="Festive thoranam garland of mango leaves and marigolds"
+        />
       </div>
 
       <div class="logo-slot">
@@ -61,6 +65,10 @@
           data-local="/public/rnsit-logo.webp"
           data-rel="./public/rnsit-logo.webp"
           onerror="imgFallback(this)"
+          loading="eager"
+          decoding="async"
+          width="148"
+          height="151"
           alt="RNS Institute of Technology crest"
         />
         <span class="logo-text">RNSIT</span>
@@ -69,26 +77,31 @@
 
     <!-- Hero Center Stack -->
     <main class="hero">
-      <p class="eyebrow">Plastic-Free</p>
-      <h1 class="title"><span>Kadalekayi</span> <span>Parishe 2026</span></h1>
-
-      <p class="meta">
-        <span class="meta-desktop">Wednesday, 2 December 2026 &bull; 4:30 PM onwards &bull; Mechanical Block Quadrangle</span>
-        <span class="meta-mobile">02 December 2026 &bull; Mech Quadrangle</span>
-      </p>
+      <div class="hero-head">
+        <p class="eyebrow">Plastic-Free</p>
+        <h1 class="title"><span>Kadalekayi</span> <span>Parishe 2026</span></h1>
+        <p class="meta">
+          <span class="meta-desktop">Wednesday, 2 December 2026 &bull; 4:30 PM onwards &bull; Mechanical Block Quadrangle</span>
+          <span class="meta-mobile">02 December 2026 &bull; Mech Quadrangle</span>
+        </p>
+      </div>
 
       <div class="cta-row">
         <button type="button" class="pill pill-white" id="btnWhatToDo">What to do</button>
         <button type="button" class="pill pill-gold" data-register>Register now &rarr;</button>
       </div>
 
-      <div class="vendor-slot">
+      <div class="vendor-slot hero-vendor">
         <img
           class="vendor-img"
           src="/seller.webp"
           data-local="/public/seller.webp"
           data-rel="./public/seller.webp"
           onerror="imgFallback(this)"
+          loading="eager"
+          decoding="async"
+          width="878"
+          height="583"
           alt="Smiling Bengaluru peanut vendor with a brown paper bag labelled Parishe"
         />
       </div>
@@ -127,6 +140,10 @@
             data-local="/public/bull.webp"
             data-rel="./public/bull.webp"
             onerror="imgFallback(this)"
+            loading="lazy"
+            decoding="async"
+            width="822"
+            height="578"
             alt="Traditional Nandi (Basava) emblem of Basavanagudi Kadalekayi Parishe"
           />
         </div>
@@ -136,9 +153,6 @@
           <p class="heritage-text">
             Every Karthika masa, farmers offer their first groundnut harvest at the Bull Temple. Our eco-pledge keeps
             this tradition green with hand-folded paper carry bags.
-          </p>
-          <p class="heritage-pledge">
-            <span class="kn">ಪರಿಸರ ಸ್ನೇಹಿ ಪರಿಷೆ</span> &bull; Folded by RNSIT, carried by Bengaluru.
           </p>
         </div>
       </div>
@@ -190,15 +204,10 @@
       </dl>
     </div>
   </section>
-
-  <footer class="footer">
-    <p class="kn footer-kn">ನಮ್ಮ ಬೆಂಗಳೂರು · ನಮ್ಮ ಪರಿಷೆ</p>
-    <p class="footer-line">Plastic-Free Kadalekayi Parishe 2026 &bull; RNS Institute of Technology, Bengaluru</p>
-  </footer>
 </div>
 
 <!-- ========== FLOATING BOTTOM DOCK ========== -->
-<nav class="dock" aria-label="Quick actions">
+<nav class="dock floating-dock" aria-label="Quick actions" aria-hidden="true">
   <button type="button" class="pill pill-white" id="btnMenu" aria-haspopup="dialog">Menu</button>
   <button type="button" class="pill pill-gold" data-register>Register now &rarr;</button>
 </nav>
@@ -208,7 +217,7 @@
   <div class="modal-card sheet-card">
     <div class="modal-head">
       <h2 class="modal-title">Menu</h2>
-      <button type="button" class="modal-close" data-close aria-label="Close menu">Close</button>
+      <button type="button" class="modal-close" data-close aria-label="Close menu">Close <span aria-hidden="true">&times;</span></button>
     </div>
     <ul class="menu-list">
       <li><a class="menu-link" href="#home" data-nav>Home</a></li>
@@ -226,7 +235,7 @@
   <div class="modal-card">
     <div class="modal-head no-print">
       <h2 class="modal-title" id="regTitle">Pre-Registration</h2>
-      <button type="button" class="modal-close" data-close aria-label="Close">Close</button>
+      <button type="button" class="modal-close" data-close aria-label="Close">Close <span aria-hidden="true">&times;</span></button>
     </div>
 
     <!-- Form view -->
@@ -310,7 +319,7 @@
   <div class="modal-card modal-wide">
     <div class="modal-head">
       <h2 class="modal-title" id="volTitle">Volunteer Verification</h2>
-      <button type="button" class="modal-close" data-close aria-label="Close">Close</button>
+      <button type="button" class="modal-close" data-close aria-label="Close">Close <span aria-hidden="true">&times;</span></button>
     </div>
 
     <!-- PIN step -->
@@ -392,7 +401,7 @@
   <div class="modal-card modal-wide">
     <div class="modal-head no-print">
       <h2 class="modal-title" id="certTitle">Certificate of Participation</h2>
-      <button type="button" class="modal-close" data-close aria-label="Close">Close</button>
+      <button type="button" class="modal-close" data-close aria-label="Close">Close <span aria-hidden="true">&times;</span></button>
     </div>
 
     <form id="certForm" class="form no-print" novalidate>
@@ -422,7 +431,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h2 class="modal-title" id="vfyTitle">Certificate Verification</h2>
-      <button type="button" class="modal-close" data-close aria-label="Close">Close</button>
+      <button type="button" class="modal-close" data-close aria-label="Close">Close <span aria-hidden="true">&times;</span></button>
     </div>
     <div id="vfyBody" class="form"></div>
   </div>
