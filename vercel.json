@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/garland.webp", "destination": "/public/garland.webp" },
+    { "source": "/seller.webp", "destination": "/public/seller.webp" },
+    { "source": "/rnsit-logo.webp", "destination": "/public/rnsit-logo.webp" },
+    { "source": "/bull.webp", "destination": "/public/bull.webp" }
+  ]
+}
