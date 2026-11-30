@@ -54,8 +54,8 @@ button { font-family: inherit; }
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  min-height: 91svh;
-  padding-bottom: 12px;
+  min-height: 92svh;
+  padding-bottom: 0;
 }
 
 .topbar {
@@ -136,10 +136,19 @@ button { font-family: inherit; }
   align-items: center;
   justify-content: flex-start;
   text-align: center;
-  padding: 0 18px;
+  padding: 14px 16px 12px;
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
+}
+
+.hero-center {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 100%;
 }
 
 .hero-head {
@@ -189,23 +198,22 @@ button { font-family: inherit; }
 
 .vendor-slot,
 .hero-vendor {
-  margin-top: clamp(18px, 3vh, 28px);
-  margin-bottom: 0;
+  margin: auto 0;
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: center;
-  align-items: flex-end;
-  flex: 1;
+  flex: none;
   line-height: 0;
 }
-.vendor-img {
-  width: min(94vw, 430px);
-  max-height: 46svh;
+.vendor-img,
+.hero-vendor img {
+  width: min(92vw, 410px);
+  max-height: 38svh;
   height: auto;
   object-fit: contain;
-  object-position: bottom;
   display: block;
-  margin: -8px auto 0;
+  margin: 0 auto;
 }
 .vendor-slot.slot-empty { display: none; }
 
@@ -611,7 +619,9 @@ button { font-family: inherit; }
   .title span { display: inline; }
   .title span:first-child { display: block; }
   .pill, .btn { font-size: 15px; }
-  .vendor-img {
+  .hero { padding: 14px 32px 12px; }
+  .vendor-img,
+  .hero-vendor img {
     width: min(46vw, 520px);
     max-height: 48svh;
   }
@@ -632,34 +642,56 @@ button { font-family: inherit; }
 @media (max-width: 768px) {
   html, body { overflow-x: hidden; }
 
-  /* Compact mobile typography & boxes */
+  /* Pin first screen to 92svh so Initiative peeks cleanly at the bottom edge */
+  .screen {
+    min-height: 92svh;
+    height: auto;
+    padding-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  /* Compact mobile typography & boxes, strictly centered */
   body { font-size: 14px; line-height: 1.45; }
-  .section { padding: 26px 18px 4px; }
+  .section {
+    padding: 20px 16px 4px;
+    text-align: center;
+  }
+  #initiative {
+    margin-top: 0;
+    padding-top: 12px;
+  }
   .kicker { font-size: 11px; letter-spacing: 0.16em; margin-bottom: 4px; }
-  .h-serif { font-size: clamp(1.35rem, 5.2vw, 1.8rem); margin-bottom: 12px; }
+  .h-serif { font-size: clamp(1.45rem, 5.5vw, 1.9rem); margin-bottom: 12px; }
 
-  .broadsheet { padding: 18px 14px 16px; box-shadow: 3px 3px 0 var(--ink); }
+  .broadsheet {
+    padding: 18px 16px 16px;
+    box-shadow: 3px 3px 0 var(--ink);
+    text-align: center;
+  }
   .broadsheet > .kicker { margin-top: 10px; }
-  .columns p { margin: 0 0 10px; font-size: 13.5px; }
+  .columns p { margin: 0 0 10px; font-size: 13.5px; text-align: center; }
 
-  .sdg-list { margin-top: 12px; padding-top: 10px; gap: 8px; }
-  .sdg { padding: 8px 10px; border-radius: 10px; }
+  .sdg-list { margin-top: 12px; padding-top: 10px; gap: 8px; justify-items: center; }
+  .sdg { width: 100%; padding: 8px 10px; border-radius: 10px; align-items: center; text-align: center; }
   .sdg strong { font-size: 11px; }
   .sdg span { font-size: 12.5px; }
 
-  .heritage-grid { gap: 14px; }
-  .bull-img { max-width: 170px; }
-  .heritage-text { font-size: 13.5px; margin-bottom: 0; }
+  .heritage-grid { gap: 14px; justify-items: center; text-align: center; }
+  .bull-img { max-width: 170px; margin: 0 auto; }
+  .heritage-copy { text-align: center; }
+  .heritage-text { font-size: 13.5px; margin-bottom: 0; text-align: center; }
 
-  .steps, .details { gap: 10px; }
-  .card { padding: 12px 14px 11px; border-radius: 10px; }
+  .steps, .details { gap: 10px; justify-items: center; }
+  .card { width: 100%; padding: 14px 16px 12px; border-radius: 10px; text-align: center; }
   .step .step-no { font-size: 1.05rem; margin-bottom: 4px; }
   .step p { font-size: 13.5px; }
   .detail dt { font-size: 10.5px; margin-bottom: 2px; }
   .detail dd { font-size: 0.92rem; }
 
-  /* Header badges & inline garland */
-  .topbar { padding: 14px 18px 0; gap: 10px; }
+  /* Header + garland pinned cleanly at top */
+  .topbar { width: 100%; padding: 12px 16px 0; gap: 10px; margin-bottom: 0; }
 
   /* Hide the locale pill on mobile (if present) */
   .locale-pill { display: none; }
@@ -672,13 +704,87 @@ button { font-family: inherit; }
   .meta-desktop { display: none; }
   .meta-mobile { display: inline; }
 
-  /* Balanced mobile hero typography */
-  .eyebrow { font-size: clamp(12px, 3.5vw, 15px); letter-spacing: 0.15em; }
-  .title { font-size: clamp(2.15rem, 10.5vw, 3.6rem); }
+  /* Balanced mobile hero: topbar pinned, middle title+CTA, vendor centered with margin: auto 0 */
+  .hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 14px 16px 12px;
+    text-align: center;
+  }
+  .hero-center {
+    margin-top: clamp(20px, 4svh, 36px);
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+  }
+  .hero-head {
+    width: 100%;
+    align-items: center;
+    gap: 0;
+    text-align: center;
+  }
+  .eyebrow {
+    font-size: 0.95rem;
+    letter-spacing: 0.14em;
+    margin: 0 0 6px;
+    text-align: center;
+  }
+  .title {
+    font-size: clamp(2.7rem, 11vw, 3.4rem);
+    line-height: 1.03;
+    margin: 0 auto 12px;
+    text-align: center;
+  }
+  .meta {
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.4;
+    max-width: 90vw;
+    margin: 0 auto;
+    text-align: center;
+  }
 
-  /* CTA pills side by side with balanced padding & breathing room */
-  .cta-row { gap: 12px; flex-wrap: nowrap; }
-  .cta-row .pill, .cta-row .btn { padding: 12px 18px; font-size: 13px; white-space: nowrap; }
+  /* Hero CTA pills: larger, centered, 18px below metadata */
+  .cta-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .cta-row .pill, .cta-row .btn {
+    font-size: 0.9rem;
+    padding: 13px 20px;
+    white-space: nowrap;
+  }
+
+  /* Vendor centered vertically in lower space between buttons and peeking Initiative */
+  .vendor-slot,
+  .hero-vendor {
+    margin: auto 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  .vendor-img,
+  .hero-vendor img {
+    width: min(92vw, 410px);
+    max-height: 38svh;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+  }
 
   .floating-dock .pill { padding: 13px 20px; font-size: 13px; }
 
@@ -709,20 +815,10 @@ button { font-family: inherit; }
 
 /* --- Small phone: ≤ 480px --- */
 @media (max-width: 480px) {
-  .topbar { padding: 14px 18px 0; gap: 8px; }
+  .topbar { padding: 12px 16px 0; gap: 8px; }
   .logo-img { height: 48px; width: auto; }
 
-  .eyebrow { font-size: clamp(11px, 3vw, 13px); }
-  .title { font-size: clamp(2rem, 10vw, 2.8rem); }
-  .meta { font-size: 11px; }
-
-  .cta-row { gap: 10px; }
-  .cta-row .pill, .cta-row .btn { padding: 11px 15px; font-size: 12px; }
-
   .floating-dock .pill { padding: 12px 16px; font-size: 12px; }
-
-  .hero { padding: 0 18px; }
-  .section { padding: 24px 18px 4px; }
 
   /* Modal adjustments */
   .modal-card:not(.sheet-card) { width: 96%; padding: 14px 14px 18px; }
@@ -732,8 +828,9 @@ button { font-family: inherit; }
 }
 
 /* --- Legacy tiny-screen fallback --- */
-@media (max-width: 380px) {
-  .pill, .btn { padding: 10px 14px; font-size: 12px; }
+@media (max-width: 365px) {
+  .cta-row { gap: 8px; }
+  .cta-row .pill, .cta-row .btn { padding: 12px 14px; font-size: 0.82rem; }
   .floating-dock .pill { padding: 11px 14px; }
 }
 
