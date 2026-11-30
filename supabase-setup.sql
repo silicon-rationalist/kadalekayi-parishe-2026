@@ -32,26 +32,54 @@ on conflict (id) do nothing;
 
 create table if not exists public.registrations (
   id          uuid primary key default gen_random_uuid(),
-  reg_code    text not null unique
-              default ('KP26-' || upper(substr(md5(gen_random_uuid()::text), 1, 6))),
+  reg_code    text not null unique,
   full_name   text not null check (char_length(btrim(full_name)) between 2 and 120),
   usn         text not null check (usn ~ '^1RN[0-9]{2}[A-Z]{2}[0-9]{3}$'),
   department  text not null check (department in (
-                'Computer Science and Engineering',
-                'Information Science and Engineering',
+                'Computer Science and Engineering (CSE)',
+                'Information Science and Engineering (ISE)',
                 'CSE (Artificial Intelligence and Machine Learning)',
                 'CSE (Data Science)',
                 'CSE (Cyber Security)',
-                'Electronics and Communication Engineering',
-                'Electrical and Electronics Engineering',
-                'Mechanical Engineering',
-                'Civil Engineering')),
+                'Computer Science and Business Systems (CSBS)',
+                'Electronics and Communication Engineering (ECE)',
+                'Electronics Engineering (VLSI Design and Technology)',
+                'Electrical and Electronics Engineering (EEE)',
+                'Mechanical Engineering (ME)',
+                'Civil Engineering (CV)')),
   email       text not null check (email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
   phone       text not null check (phone ~ '^[0-9]{10}$'),
+  status      text not null default 'CONFIRMED',
   created_at  timestamptz not null default now(),
   constraint registrations_usn_key unique (usn)
 );
 create unique index if not exists registrations_email_key on public.registrations (lower(email));
+
+-- Idempotent migration for existing databases: add status & update department constraint
+alter table public.registrations add column if not exists status text not null default 'CONFIRMED';
+update public.registrations set department = case department
+  when 'Computer Science and Engineering' then 'Computer Science and Engineering (CSE)'
+  when 'Information Science and Engineering' then 'Information Science and Engineering (ISE)'
+  when 'Electronics and Communication Engineering' then 'Electronics and Communication Engineering (ECE)'
+  when 'Electrical and Electronics Engineering' then 'Electrical and Electronics Engineering (EEE)'
+  when 'Mechanical Engineering' then 'Mechanical Engineering (ME)'
+  when 'Civil Engineering' then 'Civil Engineering (CV)'
+  else department
+end;
+alter table public.registrations drop constraint if exists registrations_department_check;
+alter table public.registrations add constraint registrations_department_check check (department in (
+  'Computer Science and Engineering (CSE)',
+  'Information Science and Engineering (ISE)',
+  'CSE (Artificial Intelligence and Machine Learning)',
+  'CSE (Data Science)',
+  'CSE (Cyber Security)',
+  'Computer Science and Business Systems (CSBS)',
+  'Electronics and Communication Engineering (ECE)',
+  'Electronics Engineering (VLSI Design and Technology)',
+  'Electrical and Electronics Engineering (EEE)',
+  'Mechanical Engineering (ME)',
+  'Civil Engineering (CV)'
+));
 
 create table if not exists public.submissions (
   id              uuid primary key default gen_random_uuid(),
@@ -104,6 +132,32 @@ as $$
   );
 $$;
 
+create or replace function public._new_reg_code()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare code text;
+begin
+  loop
+    code := chr(65 + floor(random() * 26)::int)
+         || chr(65 + floor(random() * 26)::int)
+         || chr(65 + floor(random() * 26)::int);
+    exit when not exists (select 1 from public.registrations where reg_code = code);
+  end loop;
+  return code;
+end;
+$$;
+
+-- Enforce strict 3-letter [A-Z]{3} reg_code default & migrate any legacy codes
+update public.registrations
+   set reg_code = public._new_reg_code()
+ where reg_code is null or reg_code !~ '^[A-Z]{3}$';
+alter table public.registrations alter column reg_code set default public._new_reg_code();
+alter table public.registrations drop constraint if exists registrations_reg_code_format;
+alter table public.registrations add constraint registrations_reg_code_format check (reg_code ~ '^[A-Z]{3}$');
+
 create or replace function public._new_certificate_id()
 returns text
 language plpgsql
@@ -121,6 +175,7 @@ end;
 $$;
 
 revoke all on function public._check_pin(text)        from public, anon, authenticated;
+revoke all on function public._new_reg_code()          from public, anon, authenticated;
 revoke all on function public._new_certificate_id()   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
@@ -138,14 +193,20 @@ as $$
   select phase from public.event_settings where id = 1;
 $$;
 
--- 4b. Student pre-registration (duplicate USN/email raises 23505)
-create or replace function public.register_student(
-  p_full_name  text,
-  p_usn        text,
-  p_department text,
-  p_email      text,
-  p_phone      text
-)
+-- 4a-bis. Check 3-letter reg_code uniqueness
+create or replace function public.is_reg_code_available(p_code text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select upper(btrim(coalesce(p_code, ''))) ~ '^[A-Z]{3}$'
+     and not exists (select 1 from public.registrations where reg_code = upper(btrim(p_code)));
+$$;
+
+-- 4b. Lookup existing registration by USN (used to reprint pass without error)
+create or replace function public.lookup_registration_by_usn(p_usn text)
 returns jsonb
 language plpgsql
 security definer
@@ -153,21 +214,91 @@ set search_path = public
 as $$
 declare r public.registrations;
 begin
-  if (select phase from public.event_settings where id = 1) = 'POST_EVENT' then
-    raise exception 'REGISTRATION_CLOSED' using errcode = 'P0001';
+  select * into r from public.registrations where usn = upper(btrim(p_usn));
+  if not found then
+    return jsonb_build_object('found', false);
   end if;
 
-  insert into public.registrations (full_name, usn, department, email, phone)
-  values (btrim(p_full_name), upper(btrim(p_usn)), p_department, btrim(p_email), btrim(p_phone))
-  returning * into r;
+  if r.reg_code is null or r.reg_code !~ '^[A-Z]{3}$' then
+    update public.registrations
+       set reg_code = public._new_reg_code()
+     where id = r.id
+     returning * into r;
+  end if;
 
   return jsonb_build_object(
+    'found',      true,
     'id',         r.id,
     'reg_code',   r.reg_code,
     'full_name',  r.full_name,
     'usn',        r.usn,
     'department', r.department,
+    'status',     r.status,
     'created_at', r.created_at
+  );
+end;
+$$;
+
+-- 4c. Student registration (reprints pass if USN already exists; duplicate email on new USN raises 23505)
+create or replace function public.register_student(
+  p_full_name  text,
+  p_usn        text,
+  p_department text,
+  p_email      text,
+  p_phone      text,
+  p_reg_code   text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.registrations;
+  v_code text;
+begin
+  if (select phase from public.event_settings where id = 1) = 'POST_EVENT' then
+    raise exception 'REGISTRATION_CLOSED' using errcode = 'P0001';
+  end if;
+
+  select * into r from public.registrations where usn = upper(btrim(p_usn));
+  if found then
+    if r.reg_code is null or r.reg_code !~ '^[A-Z]{3}$' then
+      update public.registrations
+         set reg_code = public._new_reg_code()
+       where id = r.id
+       returning * into r;
+    end if;
+    return jsonb_build_object(
+      'id',                 r.id,
+      'reg_code',           r.reg_code,
+      'full_name',          r.full_name,
+      'usn',                r.usn,
+      'department',         r.department,
+      'status',             r.status,
+      'created_at',         r.created_at,
+      'already_registered', true
+    );
+  end if;
+
+  v_code := upper(btrim(coalesce(p_reg_code, '')));
+  if v_code !~ '^[A-Z]{3}$' or exists (select 1 from public.registrations where reg_code = v_code) then
+    v_code := public._new_reg_code();
+  end if;
+
+  insert into public.registrations (reg_code, full_name, usn, department, email, phone, status)
+  values (v_code, btrim(p_full_name), upper(btrim(p_usn)), p_department, btrim(p_email), btrim(p_phone), 'CONFIRMED')
+  returning * into r;
+
+  return jsonb_build_object(
+    'id',                 r.id,
+    'reg_code',           r.reg_code,
+    'full_name',          r.full_name,
+    'usn',                r.usn,
+    'department',         r.department,
+    'status',             r.status,
+    'created_at',         r.created_at,
+    'already_registered', false
   );
 end;
 $$;
@@ -359,7 +490,9 @@ $$;
 -- 5. FUNCTION PERMISSIONS (only these are exposed to the anon key)
 -- ---------------------------------------------------------------------
 revoke all on function public.get_event_phase()                                   from public;
-revoke all on function public.register_student(text,text,text,text,text)          from public;
+revoke all on function public.is_reg_code_available(text)                         from public;
+revoke all on function public.lookup_registration_by_usn(text)                    from public;
+revoke all on function public.register_student(text,text,text,text,text,text)     from public;
 revoke all on function public.verify_volunteer_pin(text)                          from public;
 revoke all on function public.volunteer_lookup_usn(text,text)                     from public;
 revoke all on function public.volunteer_finalize(text,text,int,text,text)         from public;
@@ -368,7 +501,9 @@ revoke all on function public.get_verified_certificate(text)                    
 revoke all on function public.verify_certificate(text)                            from public;
 
 grant execute on function public.get_event_phase()                                to anon, authenticated;
-grant execute on function public.register_student(text,text,text,text,text)       to anon, authenticated;
+grant execute on function public.is_reg_code_available(text)                      to anon, authenticated;
+grant execute on function public.lookup_registration_by_usn(text)                 to anon, authenticated;
+grant execute on function public.register_student(text,text,text,text,text,text)  to anon, authenticated;
 grant execute on function public.verify_volunteer_pin(text)                       to anon, authenticated;
 grant execute on function public.volunteer_lookup_usn(text,text)                  to anon, authenticated;
 grant execute on function public.volunteer_finalize(text,text,int,text,text)      to anon, authenticated;

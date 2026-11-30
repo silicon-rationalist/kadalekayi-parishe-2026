@@ -22,7 +22,9 @@
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   }
 
-  const state = { phase: 'PRE_EVENT', pin: null, cert: null, verifiedRows: [], lookup: null };
+  const state = { phase: 'PRE_EVENT', pin: null, cert: null, verifiedRows: [], lookup: null, pass: null };
+  const EMAIL_DOMAIN = '@rnsit.ac.in';
+  const EMAIL_LOCAL_RE = /^[a-zA-Z0-9._+-]+$/;
 
   async function rpc(name, args) {
     if (!sb) {
@@ -33,9 +35,12 @@
     return data;
   }
 
-  const setText = (el, msg) => { el.textContent = msg || ''; };
+  const setText = (el, msg) => { if (el) el.textContent = msg || ''; };
   const NO_CONFIG_MSG = 'The website is not connected to Supabase yet. Add your project URL and anon key in config.js.';
   const NETWORK_MSG = 'Something went wrong. Please check your connection and try again.';
+
+  const LOCK_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
+  const UNLOCK_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.4-2"></path></svg>';
 
   /* ---------- Modal / drawer manager ---------- */
   let lastFocus = null;
@@ -44,11 +49,15 @@
     closeAll(true);
     const el = document.getElementById(id);
     if (!el) return;
+    if (id === 'menuDrawer') {
+      const note = $('#menuCertNote');
+      if (note) note.hidden = true;
+    }
     lastFocus = document.activeElement;
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
     document.body.classList.add('lock');
-    const focusable = el.querySelector('input:not([type=hidden]):not([disabled]), select, button:not(.modal-close)');
+    const focusable = el.querySelector('input:not([type=hidden]):not([disabled]), button.combo-trigger, button:not(.modal-close)');
     setTimeout(() => focusable && focusable.focus({ preventScroll: true }), 60);
   }
 
@@ -57,6 +66,7 @@
       o.classList.remove('open');
       o.setAttribute('aria-hidden', 'true');
     });
+    closeCombo(false);
     if (!keepLock) {
       document.body.classList.remove('lock');
       if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -68,7 +78,7 @@
   });
 
   /* ---------- Tactile button press feedback ---------- */
-  const PRESS_SELECTOR = '.pill, .btn, .modal-close, .menu-link';
+  const PRESS_SELECTOR = '.pill, .btn, .modal-close, .menu-card, .squircle-btn';
   const pressState = new WeakMap();
 
   function triggerPress(el, fromClick) {
@@ -121,7 +131,7 @@
     observer.observe(sentinel);
   }
 
-  /* ---------- Navigation ---------- */
+  /* ---------- Navigation & Menu Drawer ---------- */
   function scrollToId(id) {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -130,22 +140,21 @@
   $('#btnWhatToDo').addEventListener('click', () => scrollToId('what-to-do'));
   $('#btnMenu').addEventListener('click', () => openModal('menuDrawer'));
 
-  $$('[data-nav]').forEach((a) => {
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      const id = a.getAttribute('href').slice(1);
-      closeAll();
-      setTimeout(() => scrollToId(id), 60);
-    });
-  });
-
   $('#menuVolunteer').addEventListener('click', () => {
     openModal('volunteerModal');
     if (state.pin) refreshVerifiedList();
   });
 
   $('#menuCert').addEventListener('click', () => {
-    if (state.phase !== 'POST_EVENT') return;
+    const note = $('#menuCertNote');
+    if (state.phase !== 'POST_EVENT') {
+      if (note) {
+        note.textContent = 'Unlocks Friday evening after Dec 2 bag verification';
+        note.hidden = false;
+      }
+      return;
+    }
+    if (note) note.hidden = true;
     resetCertModal();
     openModal('certModal');
   });
@@ -164,54 +173,367 @@
       }
     });
     const cert = $('#menuCert');
-    if (closed) {
-      cert.textContent = 'Certificates';
-      cert.setAttribute('aria-disabled', 'false');
-    } else {
-      cert.textContent = 'Certificates (Yet to Open)';
-      cert.setAttribute('aria-disabled', 'true');
+    const certIcon = $('#menuCertIcon');
+    const certSub = $('#menuCertSub');
+    const certTag = $('#menuCertTag');
+    const certNote = $('#menuCertNote');
+    if (cert) {
+      cert.setAttribute('aria-disabled', closed ? 'false' : 'true');
+      if (certIcon) certIcon.innerHTML = closed ? UNLOCK_SVG : LOCK_SVG;
+      if (certSub) certSub.textContent = closed ? 'Download & Verify' : 'Locked \u2022 Yet to Open';
+      if (certTag) certTag.textContent = closed ? 'Open' : 'Yet to Open';
+      if (closed && certNote) certNote.hidden = true;
     }
   }
 
   async function loadPhase() {
-    try {
-      const phase = await rpc('get_event_phase');
-      if (phase) state.phase = phase;
-    } catch (_) { /* keep default */ }
+    if (sb) {
+      try {
+        const phase = await rpc('get_event_phase');
+        if (phase) state.phase = phase;
+      } catch (_) {
+        try {
+          const { data } = await sb.from('event_config').select('phase').limit(1).maybeSingle();
+          if (data && data.phase) state.phase = data.phase;
+        } catch (_) { /* keep default */ }
+      }
+    }
     applyPhase();
   }
 
+  /* ---------- Custom Neo-Brutalist Department Combobox ---------- */
+  const deptCombo = $('#deptCombo');
+  const deptTrigger = $('#deptCombobox');
+  const deptValueEl = $('#deptValue');
+  const deptListbox = $('#deptListbox');
+  const deptInput = $('#regDept');
+  const deptOptions = $$('.combo-option', deptListbox);
+  let comboActiveIdx = -1;
+
+  function setActiveOption(idx) {
+    deptOptions.forEach((opt, i) => opt.classList.toggle('is-active', i === idx));
+    comboActiveIdx = idx;
+    if (idx >= 0 && deptOptions[idx]) {
+      deptTrigger.setAttribute('aria-activedescendant', deptOptions[idx].id);
+      deptOptions[idx].scrollIntoView({ block: 'nearest' });
+    } else {
+      deptTrigger.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function openCombo() {
+    if (!deptCombo || deptCombo.classList.contains('is-open')) return;
+    deptCombo.classList.add('is-open');
+    deptTrigger.setAttribute('aria-expanded', 'true');
+    const selectedIdx = deptOptions.findIndex((o) => o.dataset.value === deptInput.value);
+    setActiveOption(selectedIdx >= 0 ? selectedIdx : 0);
+  }
+
+  function closeCombo(returnFocus) {
+    if (!deptCombo || !deptCombo.classList.contains('is-open')) return;
+    deptCombo.classList.remove('is-open');
+    deptTrigger.setAttribute('aria-expanded', 'false');
+    deptTrigger.removeAttribute('aria-activedescendant');
+    comboActiveIdx = -1;
+    deptOptions.forEach((opt) => opt.classList.remove('is-active'));
+    if (returnFocus && deptTrigger) deptTrigger.focus({ preventScroll: true });
+  }
+
+  const DEPT_SHORT_MAP = {
+    'Computer Science and Engineering (CSE)': 'CSE',
+    'Computer Science and Engineering': 'CSE',
+    'Information Science and Engineering (ISE)': 'ISE',
+    'Information Science and Engineering': 'ISE',
+    'CSE (Artificial Intelligence and Machine Learning)': 'CSE (AI & ML)',
+    'CSE (Data Science)': 'CSE (DS)',
+    'CSE (Cyber Security)': 'CSE (Cyber)',
+    'Computer Science and Business Systems (CSBS)': 'CSBS',
+    'Electronics and Communication Engineering (ECE)': 'ECE',
+    'Electronics and Communication Engineering': 'ECE',
+    'Electronics Engineering (VLSI Design and Technology)': 'VLSI',
+    'Electrical and Electronics Engineering (EEE)': 'EEE',
+    'Electrical and Electronics Engineering': 'EEE',
+    'Mechanical Engineering (ME)': 'ME',
+    'Mechanical Engineering': 'ME',
+    'Civil Engineering (CV)': 'CV',
+    'Civil Engineering': 'CV'
+  };
+
+  function getDeptShort(dept) {
+    return DEPT_SHORT_MAP[dept] || dept || '';
+  }
+
+  function selectDeptOption(opt) {
+    if (!opt) return;
+    const val = opt.dataset.value || opt.textContent.trim();
+    const shortLabel = opt.dataset.short || getDeptShort(val);
+    deptInput.value = val;
+    deptValueEl.textContent = shortLabel;
+    deptValueEl.classList.remove('is-placeholder');
+    deptOptions.forEach((o) => o.setAttribute('aria-selected', o === opt ? 'true' : 'false'));
+    fieldErr('department', '');
+    closeCombo(true);
+  }
+
+  function resetDeptCombo() {
+    if (!deptInput) return;
+    deptInput.value = '';
+    deptValueEl.textContent = 'Select department';
+    deptValueEl.classList.add('is-placeholder');
+    deptOptions.forEach((o) => {
+      o.setAttribute('aria-selected', 'false');
+      o.classList.remove('is-active');
+    });
+    deptTrigger.setAttribute('aria-invalid', 'false');
+    closeCombo(false);
+  }
+
+  if (deptTrigger && deptListbox) {
+    deptTrigger.addEventListener('click', () => {
+      if (deptCombo.classList.contains('is-open')) closeCombo(false);
+      else openCombo();
+    });
+
+    deptOptions.forEach((opt, idx) => {
+      opt.addEventListener('pointerenter', () => setActiveOption(idx));
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectDeptOption(opt);
+      });
+    });
+
+    deptTrigger.addEventListener('keydown', (e) => {
+      const isOpen = deptCombo.classList.contains('is-open');
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!isOpen) openCombo();
+        else setActiveOption((comboActiveIdx + 1) % deptOptions.length);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) openCombo();
+        else setActiveOption((comboActiveIdx - 1 + deptOptions.length) % deptOptions.length);
+      } else if (e.key === 'Home' && isOpen) {
+        e.preventDefault();
+        setActiveOption(0);
+      } else if (e.key === 'End' && isOpen) {
+        e.preventDefault();
+        setActiveOption(deptOptions.length - 1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (isOpen) {
+          e.preventDefault();
+          selectDeptOption(deptOptions[comboActiveIdx >= 0 ? comboActiveIdx : 0]);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          openCombo();
+        }
+      } else if (e.key === 'Escape' && isOpen) {
+        e.preventDefault();
+        closeCombo(true);
+      } else if (e.key === 'Tab' && isOpen) {
+        closeCombo(false);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (deptCombo && !deptCombo.contains(e.target)) closeCombo(false);
+    });
+  }
+
   /* ---------- Student registration ---------- */
+  const WEBSITE_QR_URL = 'https://kadalekayi-parishe-2026.vercel.app/';
+  const registerFormView = $('#register-form-view');
+  const ticketStage = $('#ticket-stage');
   const regForm = $('#regForm');
   const regUsn = $('#regUsn');
+  const regEmail = $('#regEmail');
+  const emailGroup = $('#emailGroup');
   const regPhone = $('#regPhone');
 
-  $$('[data-register]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.phase === 'POST_EVENT') return;
-      showRegForm();
-      openModal('registerModal');
-    });
-  });
-
-  function showRegForm() {
-    regForm.hidden = false;
-    $('#regPass').hidden = true;
-    $('#regTitle').textContent = 'Pre-Registration';
+  function openRegisterModal() {
+    if (state.phase === 'POST_EVENT') return;
+    if (registerFormView) {
+      registerFormView.hidden = false;
+      registerFormView.style.display = 'block';
+    }
+    if (ticketStage) {
+      ticketStage.hidden = true;
+      ticketStage.style.display = 'none';
+    }
+    const card = $('#sharePassCard');
+    if (card) card.classList.remove('is-printing');
+    const fb = $('#shareFeedback');
+    if (fb) { fb.hidden = true; fb.textContent = ''; }
+    const dlBtn = $('#download-pass-btn');
+    if (dlBtn) {
+      if (saveMorphTimer) { clearTimeout(saveMorphTimer); saveMorphTimer = null; }
+      dlBtn.classList.remove('is-saved');
+      dlBtn.setAttribute('aria-label', 'Save Pass PNG');
+      dlBtn.innerHTML = DOWNLOAD_TRAY_SVG;
+    }
+    $('#regTitle').textContent = 'Student Registration';
+    setText($('#regError'), '');
+    closeCombo(false);
+    openModal('registerModal');
   }
+
+  $$('[data-register]').forEach((btn) => {
+    btn.addEventListener('click', openRegisterModal);
+  });
 
   regUsn.addEventListener('input', () => {
     const pos = regUsn.selectionStart;
     regUsn.value = regUsn.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     try { regUsn.setSelectionRange(pos, pos); } catch (_) {}
   });
+
+  function stripRnsitDomain(val) {
+    return String(val || '')
+      .replace(/\s+/g, '')
+      .replace(/(@rnsit\.ac\.in)+$/i, '');
+  }
+
+  regEmail.addEventListener('input', () => {
+    const cleaned = stripRnsitDomain(regEmail.value);
+    if (cleaned !== regEmail.value) regEmail.value = cleaned;
+  });
+
+  regEmail.addEventListener('blur', () => {
+    regEmail.value = stripRnsitDomain(regEmail.value);
+  });
+
   regPhone.addEventListener('input', () => { regPhone.value = regPhone.value.replace(/\D/g, '').slice(0, 10); });
 
   function fieldErr(name, msg) {
     const span = $('[data-err="' + name + '"]', regForm);
-    const input = regForm.elements[name];
     setText(span, msg);
+    if (name === 'department') {
+      if (deptTrigger) deptTrigger.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      return;
+    }
+    if (name === 'email' && emailGroup) {
+      emailGroup.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    }
+    const input = regForm.elements[name];
     if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+
+  const REG_CODE_RE = /^[A-Z]{3}$/;
+
+  function generateRandomThreeLetters() {
+    return Array.from({ length: 3 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
+  }
+
+  async function isRegCodeAvailable(code) {
+    if (!REG_CODE_RE.test(code) || !sb) return true;
+    try {
+      const ok = await rpc('is_reg_code_available', { p_code: code });
+      if (typeof ok === 'boolean') return ok;
+    } catch (_) {}
+    try {
+      const { data, error } = await sb
+        .from('registrations')
+        .select('reg_code')
+        .eq('reg_code', code)
+        .maybeSingle();
+      if (!error) return !data;
+    } catch (_) {}
+    return true;
+  }
+
+  async function generateUniqueRegCode() {
+    for (let i = 0; i < 12; i++) {
+      const candidate = generateRandomThreeLetters();
+      if (await isRegCodeAvailable(candidate)) return candidate;
+    }
+    return generateRandomThreeLetters();
+  }
+
+  async function ensureThreeLetterCode(record) {
+    if (!record) return record;
+    const raw = String(record.reg_code || '').trim().toUpperCase();
+    if (REG_CODE_RE.test(raw)) {
+      record.reg_code = raw;
+      return record;
+    }
+    const fresh = await generateUniqueRegCode();
+    record.reg_code = fresh;
+    if (sb && record.usn) {
+      try {
+        await sb.from('registrations').update({ reg_code: fresh }).eq('usn', record.usn);
+      } catch (_) {}
+    }
+    return record;
+  }
+
+  async function findExistingByUsn(usn) {
+    try {
+      const r = await rpc('lookup_registration_by_usn', { p_usn: usn });
+      if (r && r.found) return await ensureThreeLetterCode(r);
+      if (r && r.found === false) return null;
+    } catch (ex) {
+      if (ex && ex.code === 'NO_CONFIG') throw ex;
+    }
+    try {
+      const { data, error } = await sb
+        .from('registrations')
+        .select('id, reg_code, full_name, usn, department')
+        .eq('usn', usn)
+        .maybeSingle();
+      if (!error && data) return await ensureThreeLetterCode(data);
+    } catch (_) {}
+    return null;
+  }
+
+  async function insertRegistration(payload) {
+    const regCode = await generateUniqueRegCode();
+    try {
+      const res = await rpc('register_student', {
+        p_full_name: payload.full_name,
+        p_usn: payload.usn,
+        p_department: payload.department,
+        p_email: payload.email,
+        p_phone: payload.phone,
+        p_reg_code: regCode
+      });
+      return await ensureThreeLetterCode(res);
+    } catch (ex) {
+      const msg = String((ex && ex.message) || '');
+      const missing6ArgRpc = ex && (ex.code === 'PGRST202' || ex.code === '42883' || /Could not find the function/i.test(msg));
+      if (!missing6ArgRpc) throw ex;
+
+      // Fallback 1: legacy 5-arg register_student RPC
+      try {
+        const res5 = await rpc('register_student', {
+          p_full_name: payload.full_name,
+          p_usn: payload.usn,
+          p_department: payload.department,
+          p_email: payload.email,
+          p_phone: payload.phone
+        });
+        return await ensureThreeLetterCode(res5);
+      } catch (ex5) {
+        const msg5 = String((ex5 && ex5.message) || '');
+        const missing5ArgRpc = ex5 && (ex5.code === 'PGRST202' || ex5.code === '42883' || /Could not find the function/i.test(msg5));
+        if (!missing5ArgRpc) throw ex5;
+      }
+
+      // Fallback 2: direct table insert
+      const { data, error } = await sb
+        .from('registrations')
+        .insert({
+          reg_code: regCode,
+          full_name: payload.full_name,
+          usn: payload.usn,
+          department: payload.department,
+          email: payload.email,
+          phone: payload.phone,
+          status: 'CONFIRMED'
+        })
+        .select('id, reg_code, full_name, usn, department')
+        .single();
+      if (error) throw error;
+      return await ensureThreeLetterCode(data);
+    }
   }
 
   regForm.addEventListener('submit', async (e) => {
@@ -222,16 +544,18 @@
     const name = regForm.elements.name.value.trim().replace(/\s+/g, ' ');
     const usn = regForm.elements.usn.value.trim().toUpperCase();
     const department = regForm.elements.department.value;
-    const email = regForm.elements.email.value.trim();
+    const emailLocal = stripRnsitDomain(regEmail.value).toLowerCase();
+    regEmail.value = emailLocal;
+    const email = emailLocal ? (emailLocal + EMAIL_DOMAIN) : '';
     const phone = regForm.elements.phone.value.trim();
 
     let ok = true;
     const check = (field, cond, msg) => { fieldErr(field, cond ? '' : msg); if (!cond) ok = false; };
     check('name', name.length >= 2, 'Please enter your full name.');
-    check('usn', USN_RE.test(usn), 'Enter a valid USN, for example 1RN23CS001.');
+    check('usn', USN_RE.test(usn), 'Enter a valid USN, for example 1RN26CS001.');
     check('department', !!department, 'Please select your department.');
-    check('email', EMAIL_RE.test(email), 'Enter a valid college email address.');
-    check('phone', PHONE_RE.test(phone), 'Enter a 10 digit phone number.');
+    check('email', EMAIL_LOCAL_RE.test(emailLocal) && EMAIL_RE.test(email), 'Enter your @rnsit.ac.in email prefix.');
+    check('phone', PHONE_RE.test(phone), 'Enter a 10-digit mobile number.');
     if (!ok) return;
 
     const btn = $('#regSubmit');
@@ -240,12 +564,36 @@
     btn.textContent = 'Submitting...';
 
     try {
-      const data = await rpc('register_student', {
-        p_full_name: name, p_usn: usn, p_department: department, p_email: email, p_phone: phone
+      const existing = await findExistingByUsn(usn);
+      if (existing) {
+        renderPass(existing, true);
+        regForm.reset();
+        resetDeptCombo();
+        return;
+      }
+
+      const data = await insertRegistration({
+        full_name: name,
+        usn,
+        department,
+        email,
+        phone
       });
-      renderPass(data);
+      renderPass(data, !!(data && data.already_registered));
       regForm.reset();
+      resetDeptCombo();
     } catch (ex) {
+      if (ex && ex.code === '23505') {
+        try {
+          const existingOnConflict = await findExistingByUsn(usn);
+          if (existingOnConflict) {
+            renderPass(existingOnConflict, true);
+            regForm.reset();
+            resetDeptCombo();
+            return;
+          }
+        } catch (_) {}
+      }
       handleRegError(ex);
     } finally {
       btn.disabled = false;
@@ -263,7 +611,7 @@
         return setText(err, 'This email has already been used for a registration.');
       }
       fieldErr('usn', 'This USN is already registered.');
-      return setText(err, 'This USN has already been registered. Each USN can register only once.');
+      return setText(err, 'This USN is already registered, but the existing pass could not be fetched.');
     }
     if (/REGISTRATION_CLOSED/.test(msg)) {
       state.phase = 'POST_EVENT'; applyPhase();
@@ -273,18 +621,250 @@
     setText(err, NETWORK_MSG);
   }
 
-  function renderPass(d) {
-    $('#passName').textContent = d.full_name;
-    $('#passUsn').textContent = d.usn;
-    $('#passDept').textContent = d.department;
-    $('#passId').textContent = d.reg_code;
-    regForm.hidden = true;
-    $('#regPass').hidden = false;
-    $('#regTitle').textContent = 'You are registered';
-    $('#regPass').scrollIntoView({ block: 'nearest' });
+  function getCleanHostAndUrl() {
+    const rawHost = window.location.host;
+    const cleanHost = rawHost && !rawHost.includes('localhost') && !rawHost.startsWith('127.')
+      ? rawHost
+      : 'kadalekayi-parishe.vercel.app';
+    return { cleanHost, qrUrl: 'https://' + cleanHost };
   }
 
-  $('#passPrint').addEventListener('click', () => window.print());
+  function renderTicketQr(targetUrl) {
+    const qrEl = $('#passQrContainer');
+    if (!qrEl) return;
+    qrEl.innerHTML = '';
+    if (typeof QRCode === 'function') {
+      new QRCode(qrEl, {
+        text: targetUrl,
+        width: 144,
+        height: 144,
+        colorDark: '#141414',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } else if (typeof qrcode === 'function') {
+      const c = document.createElement('canvas');
+      c.width = 144;
+      c.height = 144;
+      const qctx = c.getContext('2d');
+      qctx.fillStyle = '#FFFFFF';
+      qctx.fillRect(0, 0, 144, 144);
+      drawQR(qctx, targetUrl, 0, 0, 144);
+      qrEl.appendChild(c);
+    }
+  }
+
+  function renderPass(d, isReprint) {
+    const rawCode = String((d && d.reg_code) || '').trim().toUpperCase();
+    const regCode = REG_CODE_RE.test(rawCode) ? rawCode : generateRandomThreeLetters();
+    const deptShort = getDeptShort(d.department);
+
+    state.pass = {
+      full_name: d.full_name,
+      usn: d.usn,
+      department: d.department,
+      dept_short: deptShort,
+      reg_code: regCode
+    };
+
+    const pill = $('#passStatusPill');
+    if (pill) {
+      pill.textContent = isReprint ? 'ALREADY REGISTERED \u2014 REPRINTING PASS' : 'REGISTRATION CONFIRMED';
+      pill.classList.toggle('is-reprint', !!isReprint);
+    }
+
+    setText($('#passUserName'), String(d.full_name || '').toUpperCase());
+    setText($('#passUserDept'), deptShort + ' \u00B7 RNSIT');
+    setText($('#passCode'), regCode);
+
+    const { cleanHost, qrUrl } = getCleanHostAndUrl();
+    setText($('#passDisplayUrl'), cleanHost);
+    renderTicketQr(qrUrl);
+
+    if (registerFormView) {
+      registerFormView.hidden = true;
+      registerFormView.style.display = 'none';
+    }
+    if (ticketStage) {
+      ticketStage.hidden = false;
+      ticketStage.style.display = 'flex';
+      ticketStage.style.flexDirection = 'column';
+      ticketStage.style.alignItems = 'center';
+    }
+    const fb = $('#shareFeedback');
+    if (fb) { fb.hidden = true; fb.textContent = ''; }
+    $('#regTitle').textContent = 'Entry Pass';
+
+    const card = $('#sharePassCard');
+    if (card) {
+      card.classList.remove('is-printing');
+      void card.offsetWidth;
+      card.classList.add('is-printing');
+    }
+
+    const modalCard = $('#registerModal .modal-card');
+    if (modalCard) modalCard.scrollTop = 0;
+  }
+
+  function canvasToBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('blob'));
+      }, 'image/png');
+    });
+  }
+
+  async function captureSharePassCanvas() {
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    } catch (_) {}
+
+    const cardEl = $('#sharePassCard');
+    if (typeof html2canvas === 'function' && cardEl) {
+      return await html2canvas(cardEl, {
+        scale: 3,
+        backgroundColor: null,
+        useCORS: true,
+        logging: false,
+        onclone: (clonedDoc) => {
+          const clonedCard = clonedDoc.getElementById('sharePassCard');
+          if (clonedCard) {
+            clonedCard.style.transform = 'none';
+            clonedCard.style.margin = '0';
+            clonedCard.style.animation = 'none';
+            const stub = clonedCard.querySelector('.pass-stub');
+            if (stub) stub.style.animation = 'none';
+          }
+        }
+      });
+    }
+
+    // Fallback offscreen canvas if html2canvas CDN is unreachable
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#F6F1E3';
+    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillStyle = '#1B3B1E';
+    ctx.fillRect(0, 0, 1080, 260);
+    ctx.fillStyle = '#FFFDF7';
+    ctx.font = '800 42px Fraunces, Georgia, serif';
+    ctx.fillText('PLASTIC-FREE KADALEKAYI PARISHE 2026', 60, 160);
+    ctx.fillStyle = '#141414';
+    ctx.font = '800 48px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(state.pass ? state.pass.full_name : '', 60, 620);
+    ctx.fillStyle = '#B64522';
+    ctx.font = '900 72px monospace';
+    ctx.fillText(state.pass ? state.pass.reg_code : 'KPR', 60, 720);
+    return canvas;
+  }
+
+  function triggerCanvasDownload(canvas, filename) {
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function showShareFeedback(msg) {
+    const fb = $('#shareFeedback');
+    if (!fb) return;
+    fb.textContent = msg;
+    fb.hidden = false;
+  }
+
+  const DOWNLOAD_TRAY_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;" aria-hidden="true"><path d="M12 3v11"></path><path d="m7 10 5 5 5-5"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>';
+  const CHECKMARK_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  let saveMorphTimer = null;
+
+  // Button 1: Instagram Share
+  $('#share-insta-btn').addEventListener('click', async () => {
+    const btn = $('#share-insta-btn');
+    if (!state.pass) return;
+    btn.disabled = true;
+    try {
+      const canvas = await captureSharePassCanvas();
+      const blob = await canvasToBlob(canvas);
+      const passFile = new File([blob], 'Parishe26-Pass-' + state.pass.usn + '.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [passFile] })) {
+        await navigator.share({
+          files: [passFile],
+          title: 'Kadalekayi Parishe 2026 Pass'
+        });
+      } else {
+        triggerCanvasDownload(canvas, 'Parishe26-Pass-' + state.pass.usn + '.png');
+        showShareFeedback('Pass saved \u2014 ready to post on Instagram');
+      }
+    } catch (ex) {
+      if (ex && ex.name === 'AbortError') return;
+      try {
+        const canvas = await captureSharePassCanvas();
+        triggerCanvasDownload(canvas, 'Parishe26-Pass-' + state.pass.usn + '.png');
+        showShareFeedback('Pass saved \u2014 ready to post on Instagram');
+      } catch (_) {
+        showShareFeedback('Unable to export pass in this browser.');
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Button 2: WhatsApp Share
+  $('#share-whatsapp-btn').addEventListener('click', async () => {
+    const btn = $('#share-whatsapp-btn');
+    const { qrUrl } = getCleanHostAndUrl();
+    const waText = "I'm joining Plastic-Free Kadalekayi Parishe 2026 at RNSIT (Dec 2, 4:30 PM)! Register here: " + qrUrl;
+    btn.disabled = true;
+    try {
+      const canvas = await captureSharePassCanvas();
+      const blob = await canvasToBlob(canvas);
+      const fname = state.pass ? ('Parishe26-Pass-' + state.pass.usn + '.png') : 'Parishe26-Pass.png';
+      const passFile = new File([blob], fname, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [passFile] })) {
+        await navigator.share({
+          files: [passFile],
+          title: 'Kadalekayi Parishe 2026 Pass',
+          text: waText
+        });
+      } else {
+        window.open('https://wa.me/?text=' + encodeURIComponent(waText), '_blank', 'noopener');
+      }
+    } catch (ex) {
+      if (ex && ex.name === 'AbortError') return;
+      window.open('https://wa.me/?text=' + encodeURIComponent(waText), '_blank', 'noopener');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Button 3: Download PNG
+  $('#download-pass-btn').addEventListener('click', async () => {
+    const btn = $('#download-pass-btn');
+    if (!state.pass) return;
+    btn.disabled = true;
+    try {
+      const canvas = await captureSharePassCanvas();
+      triggerCanvasDownload(canvas, 'Parishe26-Pass-' + state.pass.usn + '.png');
+      if (saveMorphTimer) clearTimeout(saveMorphTimer);
+      btn.classList.add('is-saved');
+      btn.setAttribute('aria-label', 'Pass saved');
+      btn.innerHTML = CHECKMARK_SVG;
+      saveMorphTimer = setTimeout(() => {
+        btn.classList.remove('is-saved');
+        btn.setAttribute('aria-label', 'Save Pass PNG');
+        btn.innerHTML = DOWNLOAD_TRAY_SVG;
+        saveMorphTimer = null;
+      }, 1600);
+    } catch (_) {
+      showShareFeedback('Download is blocked by the browser here. Please take a screenshot.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   /* ---------- Volunteer console ---------- */
   const pinForm = $('#pinForm');

@@ -221,97 +221,245 @@
       <h2 class="modal-title">Menu</h2>
       <button type="button" class="modal-close" data-close aria-label="Close menu">Close <span aria-hidden="true">&times;</span></button>
     </div>
-    <ul class="menu-list">
-      <li><a class="menu-link" href="#home" data-nav>Home</a></li>
-      <li><a class="menu-link" href="#initiative" data-nav>The Initiative</a></li>
-      <li><a class="menu-link" href="#heritage" data-nav>Parishe Heritage</a></li>
-      <li><a class="menu-link" href="#what-to-do" data-nav>What To Do</a></li>
-      <li><button type="button" class="menu-link" id="menuVolunteer">Volunteer Login</button></li>
-      <li><button type="button" class="menu-link" id="menuCert" aria-disabled="true">Certificates (Yet to Open)</button></li>
-    </ul>
+    <div class="menu-list">
+      <button type="button" class="menu-card menu-card-cert" id="menuCert" aria-disabled="true">
+        <span class="menu-card-main">
+          <span class="menu-card-icon" id="menuCertIcon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+          </span>
+          <span class="menu-card-text">
+            <span class="menu-card-title">Certificates</span>
+            <span class="menu-card-sub" id="menuCertSub">Locked &bull; Yet to Open</span>
+          </span>
+        </span>
+        <span class="menu-card-tag" id="menuCertTag">Yet to Open</span>
+      </button>
+      <p class="menu-inline-note" id="menuCertNote" role="status" hidden>Unlocks Friday evening after Dec 2 bag verification</p>
+
+      <button type="button" class="menu-card menu-card-vol" id="menuVolunteer">
+        <span class="menu-card-main">
+          <span class="menu-card-text">
+            <span class="menu-card-title">Volunteer Portal</span>
+            <span class="menu-card-sub">Volunteer Login</span>
+          </span>
+        </span>
+        <span class="menu-card-arrow" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"></path>
+            <path d="m13 6 6 6-6 6"></path>
+          </svg>
+        </span>
+      </button>
+    </div>
   </div>
 </div>
 
-<!-- ========== STUDENT PRE-REGISTRATION MODAL ========== -->
+<!-- ========== STUDENT REGISTRATION MODAL ========== -->
 <div class="overlay" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="regTitle" aria-hidden="true">
   <div class="modal-card">
     <div class="modal-head no-print">
-      <h2 class="modal-title" id="regTitle">Pre-Registration</h2>
+      <h2 class="modal-title" id="regTitle">Student Registration</h2>
       <button type="button" class="modal-close" data-close aria-label="Close">Close <span aria-hidden="true">&times;</span></button>
     </div>
 
     <!-- Form view -->
-    <form id="regForm" class="form no-print" novalidate>
-      <p class="form-note">Register with your college details. No login or password is needed. Photos are not uploaded by students; a volunteer verifies your bags on event day.</p>
+    <div id="register-form-view">
+      <form id="regForm" class="form no-print" novalidate>
+        <p class="form-note">Register with your college credentials.</p>
 
-      <div class="field">
-        <label for="regName">Full Name</label>
-        <input id="regName" name="name" type="text" autocomplete="name" maxlength="120" required />
-        <span class="err" data-err="name"></span>
+        <div class="field">
+          <label for="regName">Full Name</label>
+          <input id="regName" name="name" type="text" autocomplete="name" maxlength="120" placeholder="Enter your full name" required />
+          <span class="err" data-err="name"></span>
+        </div>
+
+        <div class="field">
+          <label for="regUsn">USN</label>
+          <input id="regUsn" name="usn" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="1RN26CS001" required />
+          <span class="err" data-err="usn"></span>
+        </div>
+
+        <div class="field">
+          <label id="deptLabel" for="deptCombobox">Department</label>
+          <div class="combo" id="deptCombo">
+            <input type="hidden" id="regDept" name="department" required />
+            <button
+              type="button"
+              id="deptCombobox"
+              class="combo-trigger"
+              role="combobox"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="deptListbox"
+              aria-labelledby="deptLabel deptCombobox"
+            >
+              <span class="combo-value is-placeholder" id="deptValue">Select department</span>
+              <svg class="combo-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <ul id="deptListbox" class="combo-list" role="listbox" aria-labelledby="deptLabel" tabindex="-1">
+              <li id="dept-opt-0" role="option" class="combo-option" data-value="Computer Science and Engineering (CSE)" data-short="CSE" aria-selected="false"><strong>CSE</strong><span>Computer Science &amp; Engg.</span></li>
+              <li id="dept-opt-1" role="option" class="combo-option" data-value="Information Science and Engineering (ISE)" data-short="ISE" aria-selected="false"><strong>ISE</strong><span>Information Science &amp; Engg.</span></li>
+              <li id="dept-opt-2" role="option" class="combo-option" data-value="CSE (Artificial Intelligence and Machine Learning)" data-short="CSE (AI &amp; ML)" aria-selected="false"><strong>CSE (AI &amp; ML)</strong><span>AI &amp; Machine Learning</span></li>
+              <li id="dept-opt-3" role="option" class="combo-option" data-value="CSE (Data Science)" data-short="CSE (DS)" aria-selected="false"><strong>CSE (DS)</strong><span>Data Science</span></li>
+              <li id="dept-opt-4" role="option" class="combo-option" data-value="CSE (Cyber Security)" data-short="CSE (Cyber)" aria-selected="false"><strong>CSE (Cyber)</strong><span>Cyber Security</span></li>
+              <li id="dept-opt-5" role="option" class="combo-option" data-value="Computer Science and Business Systems (CSBS)" data-short="CSBS" aria-selected="false"><strong>CSBS</strong><span>CS &amp; Business Systems</span></li>
+              <li id="dept-opt-6" role="option" class="combo-option" data-value="Electronics and Communication Engineering (ECE)" data-short="ECE" aria-selected="false"><strong>ECE</strong><span>Electronics &amp; Comm.</span></li>
+              <li id="dept-opt-7" role="option" class="combo-option" data-value="Electronics Engineering (VLSI Design and Technology)" data-short="VLSI" aria-selected="false"><strong>VLSI</strong><span>VLSI Design &amp; Tech.</span></li>
+              <li id="dept-opt-8" role="option" class="combo-option" data-value="Electrical and Electronics Engineering (EEE)" data-short="EEE" aria-selected="false"><strong>EEE</strong><span>Electrical &amp; Electronics</span></li>
+              <li id="dept-opt-9" role="option" class="combo-option" data-value="Mechanical Engineering (ME)" data-short="ME" aria-selected="false"><strong>ME</strong><span>Mechanical Engg.</span></li>
+              <li id="dept-opt-10" role="option" class="combo-option" data-value="Civil Engineering (CV)" data-short="CV" aria-selected="false"><strong>CV</strong><span>Civil Engg.</span></li>
+            </ul>
+          </div>
+          <span class="err" data-err="department"></span>
+        </div>
+
+        <div class="field">
+          <label for="regEmail">College Email ID</label>
+          <div class="email-group" id="emailGroup">
+            <input
+              id="regEmail"
+              name="email"
+              type="text"
+              inputmode="email"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              autocomplete="username"
+              placeholder="rakshan.cs26"
+              aria-describedby="emailSuffix"
+              required
+            />
+            <span class="email-suffix" id="emailSuffix">@rnsit.ac.in</span>
+          </div>
+          <span class="err" data-err="email"></span>
+        </div>
+
+        <div class="field">
+          <label for="regPhone">Phone Number</label>
+          <input id="regPhone" name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit mobile number" required />
+          <span class="err" data-err="phone"></span>
+        </div>
+
+        <p class="form-error" id="regError" role="alert"></p>
+
+        <button type="submit" class="pill pill-gold pill-block" id="regSubmit">Submit registration &rarr;</button>
+      </form>
+    </div>
+
+    <!-- Ticket stage (hidden until registration completes) -->
+    <div id="ticket-stage" class="ticket-stage" hidden>
+      <div class="pass-status-wrap no-print">
+        <span class="pass-status-pill" id="passStatusPill">REGISTRATION CONFIRMED</span>
       </div>
 
-      <div class="field">
-        <label for="regUsn">USN</label>
-        <input id="regUsn" name="usn" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="1RN00XX000" required />
-        <span class="err" data-err="usn"></span>
+      <div class="printer-slot no-print" aria-hidden="true"></div>
+
+      <div class="ticket-chute">
+        <div class="share-pass printable" id="sharePassCard">
+          <!-- 1. MASTHEAD -->
+          <header class="pass-header">
+            <div class="squircle-badge">
+              <span class="kn">ಪರಿಷೆ</span>
+              <span class="yr">'26</span>
+            </div>
+            <div class="header-copy">
+              <p class="inst">RNS INSTITUTE OF TECHNOLOGY &middot; BENGALURU</p>
+              <h1 class="event-title">PLASTIC-FREE KADALEKAYI PARISHE 2026</h1>
+            </div>
+          </header>
+
+          <!-- 2. HERO & PERSONALIZED PLEDGE -->
+          <main class="pass-body">
+            <div class="meta-strip">
+              <span>UPCYCLE NEWSPRINT</span>
+              <span>&bull;</span>
+              <span>ZERO PLASTIC</span>
+              <span>&bull;</span>
+              <span>SDG 11&middot;12&middot;17</span>
+            </div>
+
+            <h2 class="hero-quote">I&rsquo;m folding paper bags for a Plastic-Free Parishe.</h2>
+
+            <p class="drive-desc">
+              Turning old RNSIT library newspapers into sturdy carry bags&mdash;handed directly
+              to Basavanagudi Parishe street vendors to replace single-use plastic.
+            </p>
+
+            <!-- Personalized Maker Box + Rotated Ink Stamp -->
+            <div class="holder-card">
+              <div class="holder-info">
+                <span class="label">MAKER PASS ISSUED TO</span>
+                <strong class="holder-name" id="passUserName">STUDENT NAME</strong>
+                <span class="holder-sub" id="passUserDept">DEPT &middot; RNSIT</span>
+              </div>
+
+              <div class="pass-code-box">
+                <span class="label">PASS CODE</span>
+                <strong class="code" id="passCode">AVC</strong>
+              </div>
+
+              <div class="ink-stamp" aria-hidden="true">
+                <span>3+ BAGS</span>
+                <small>PLEDGED</small>
+              </div>
+            </div>
+
+            <!-- 3. ANCHORED VENUE BAR -->
+            <div class="venue-bar">
+              <strong>WED, 2 DEC 2026 &middot; 4:30 PM ONWARDS</strong>
+              <span>MECH QUADRANGLE, RNSIT, BENGALURU</span>
+            </div>
+          </main>
+
+          <!-- PERFORATION DIVIDER -->
+          <div class="perforation">
+            <span class="notch left"></span>
+            <div class="dashed-line"></div>
+            <span class="notch right"></span>
+          </div>
+
+          <!-- 4. TICKET STUB -->
+          <footer class="pass-stub">
+            <div class="qr-frame" id="passQrContainer"></div>
+            <div class="stub-copy">
+              <h3>SCAN TO REGISTER &amp; FOLD WITH US</h3>
+              <p class="clean-url" id="passDisplayUrl">kadalekayi-parishe.vercel.app</p>
+              <p class="kannada-tag">ನಮ್ಮ ಬೆಂಗಳೂರು &middot; ನಮ್ಮ ಪರಿಷೆ</p>
+            </div>
+          </footer>
+        </div>
       </div>
 
-      <div class="field">
-        <label for="regDept">Department</label>
-        <select id="regDept" name="department" required>
-          <option value="">Select department</option>
-          <option>Computer Science and Engineering</option>
-          <option>Information Science and Engineering</option>
-          <option>CSE (Artificial Intelligence and Machine Learning)</option>
-          <option>CSE (Data Science)</option>
-          <option>CSE (Cyber Security)</option>
-          <option>Electronics and Communication Engineering</option>
-          <option>Electrical and Electronics Engineering</option>
-          <option>Mechanical Engineering</option>
-          <option>Civil Engineering</option>
-        </select>
-        <span class="err" data-err="department"></span>
+      <div class="squircle-row no-print" aria-label="Share or save pass">
+        <button type="button" class="squircle-btn" id="share-insta-btn" aria-label="Share on Instagram" title="Share on Instagram">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+            <circle cx="12" cy="12" r="4"></circle>
+            <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </button>
+
+        <button type="button" class="squircle-btn" id="share-whatsapp-btn" aria-label="Share on WhatsApp" title="Share on WhatsApp">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:block;flex-shrink:0;" aria-hidden="true">
+            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.75 14.07c-.24.67-1.39 1.28-1.91 1.36-.49.07-1.1.1-1.78-.11-.41-.13-.94-.31-1.62-.6-2.85-1.23-4.71-4.1-4.85-4.29-.14-.19-1.16-1.54-1.16-2.94 0-1.4.73-2.09.99-2.38.26-.29.57-.36.76-.36.19 0 .38 0 .54.01.17.01.41-.07.64.49.24.57.81 1.98.88 2.12.07.14.12.31.02.5-.1.19-.15.31-.29.48-.14.17-.3.37-.43.5-.14.14-.29.3-.13.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.64-.14.26.1 1.66.78 1.95.93.29.14.48.21.55.33.07.12.07.69-.17 1.36z"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="squircle-btn" id="download-pass-btn" aria-label="Save Pass PNG" title="Save Pass PNG">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;" aria-hidden="true">
+            <path d="M12 3v11"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+        </button>
       </div>
 
-      <div class="field">
-        <label for="regEmail">College Email</label>
-        <input id="regEmail" name="email" type="email" autocomplete="email" required />
-        <span class="err" data-err="email"></span>
-      </div>
-
-      <div class="field">
-        <label for="regPhone">Phone Number</label>
-        <input id="regPhone" name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10 digit mobile number" required />
-        <span class="err" data-err="phone"></span>
-      </div>
-
-      <p class="form-error" id="regError" role="alert"></p>
-
-      <button type="submit" class="pill pill-gold pill-block" id="regSubmit">Submit registration &rarr;</button>
-    </form>
-
-    <!-- Pass view -->
-    <div id="regPass" class="pass-wrap" hidden>
-      <div class="pass printable" id="passCard">
-        <p class="pass-eyebrow">RNS Institute of Technology, Bengaluru</p>
-        <h3 class="pass-title">Parishe '26 Pre-Registration Pass</h3>
-        <p class="pass-sub">Plastic-Free Kadalekayi Parishe 2026</p>
-        <dl class="pass-grid">
-          <div><dt>Name</dt><dd id="passName"></dd></div>
-          <div><dt>USN</dt><dd id="passUsn"></dd></div>
-          <div class="wide"><dt>Department</dt><dd id="passDept"></dd></div>
-          <div class="wide"><dt>Registration ID</dt><dd id="passId" class="mono"></dd></div>
-        </dl>
-        <p class="pass-note">
-          Certificate eligibility requires physical verification of at least 3 stamped bags by a volunteer on Dec 2.
-          Bring your folded bags to the Mechanical Block Quadrangle verification desk from 4:30 PM onwards.
-        </p>
-      </div>
-      <div class="pass-actions no-print">
-        <button type="button" class="pill pill-white" id="passPrint">Print / Save PDF</button>
-        <button type="button" class="pill pill-gold" data-close>Done</button>
-      </div>
-      <p class="form-note no-print">Tip: take a screenshot of this pass and keep it handy.</p>
+      <p class="share-feedback no-print" id="shareFeedback" role="status" hidden></p>
     </div>
   </div>
 </div>
@@ -440,7 +588,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
